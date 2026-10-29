@@ -17,6 +17,16 @@ Write-Host " GCP Redeploy Script" -ForegroundColor Cyan
 Write-Host " Project ID: $ProjectId" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 
+# Prerequisites Check (Fail Fast)
+if (-not (Get-Command gcloud -ErrorAction SilentlyContinue)) {
+    Write-Error "gcloud CLI is not installed or not in PATH!"
+    exit 1
+}
+if (-not (Get-Command npx -ErrorAction SilentlyContinue)) {
+    Write-Error "Node.js / npx is not installed or not in PATH!"
+    exit 1
+}
+
 # Ensure we target the correct GCP project...
 gcloud config set project $ProjectId
 
@@ -108,15 +118,15 @@ if (!(Test-Path "proxypub")) {
 }
 
 # Attempt to deploy using cached credentials
-& cmd /c "npx firebase-tools deploy --only hosting:awasp-gcp --config firebase.json --project awasp-gcp"
+& cmd /c "npx --yes firebase-tools deploy --only hosting:awasp-gcp --config firebase.json --project awasp-gcp"
 
 # If it fails due to authentication, prompt for login once and retry
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Firebase authentication token missing or expired. Opening login flow..." -ForegroundColor Yellow
-    & cmd /c "npx firebase-tools login"
+    & cmd /c "npx --yes firebase-tools login"
     
     # Retry deployment after successful login
-    & cmd /c "npx firebase-tools deploy --only hosting:awasp-gcp --config firebase.json --project awasp-gcp"
+    & cmd /c "npx --yes firebase-tools deploy --only hosting:awasp-gcp --config firebase.json --project awasp-gcp"
 }
 
 if ($LASTEXITCODE -eq 0) {
