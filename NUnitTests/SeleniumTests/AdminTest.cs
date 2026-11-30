@@ -17,7 +17,7 @@ namespace NUnitTests.SeleniumTests
     public string? vipUsername;
     public string? vipPassword;
 
-    public const string? custAccsNavBtnCss = "#adminLayout nav#navBar .stackedLinks a.useResponsiveLink.md[href=\"/admin/useraccounts\"]";
+    public const string? custAccsNavBtnCss = "#adminLayout a.useResponsiveLink[href=\"/admin/useraccounts\"]";
     public const string? custAccsPageTitleCss = ".adminCont h4.adminTitleBar";
 
     public List<IWebElement>? customerAccountLines = null;
@@ -101,8 +101,12 @@ namespace NUnitTests.SeleniumTests
       try
       {
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
-        IWebElement custAccsNavBtn = wait.Until(ExpectedConditions.ElementIsVisible(By.CssSelector(custAccsNavBtnCss)));
-        IWebElement clickableButton = wait.Until(ExpectedConditions.ElementToBeClickable(custAccsNavBtn));
+
+        wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+        By anyCustAccsLink = By.CssSelector(custAccsNavBtnCss); // Match all responsive variants regardless of screen size.
+
+        // Wait until at least one of the variants is displayed and enabled.
+        IWebElement clickableButton = wait.Until(d => d.FindElements(anyCustAccsLink).FirstOrDefault(el => el.Displayed && el.Enabled))!;
         clickableButton.Click();
 
         // Wait for backlog page to appear

@@ -39,12 +39,13 @@
 }
 
 .ordersEmptyMsg {
-  color: #4872a0;
+  color: #232323c7;
   margin-top: 5px;
   margin-bottom: 10px;
   text-align: center;
   padding: 15px;
   padding-top:0px;
+  text-shadow: -1px 1px 7px #ffffff;
 }
 
 .ordersEmptyMsg div {

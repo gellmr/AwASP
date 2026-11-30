@@ -13,6 +13,8 @@ import { AdminUserAccountsComponent } from './admin/admin-user-accounts/admin-us
 import { AdminSalesProdComponent }    from './admin/admin-sales-prod/admin-sales-prod.component';
 import { AdminSalesHistComponent }    from './admin/admin-sales-hist/admin-sales-hist.component';
 
+import { NoShopLayoutComponent }      from './layouts/noshop-layout/noshop-layout.component';
+
 import { ShopLayoutComponent }      from './layouts/shop-layout/shop-layout.component';
 import { CheckoutSuccessComponent } from './shop/checkout-success/checkout-success.component';
 import { CheckoutComponent }        from './shop/checkout/checkout.component';
@@ -56,13 +58,21 @@ export const routes: Routes = [
         ]
     },
     
+    // noshop routes
+    { 
+        path: 'success', 
+        component: NoShopLayoutComponent,
+        children: [
+            { path: 'logout',    component: LogoutSuccessComponent },
+            { path: 'checkout',  component: CheckoutSuccessComponent },
+        ]
+    },
+    
     // shop routes
     { 
         path: '', 
         component: ShopLayoutComponent,
         children: [
-            { path: 'checkoutsuccess',     component: CheckoutSuccessComponent },
-            { path: 'logoutsuccess',       component: LogoutSuccessComponent },
             { path: 'checkout',            component: CheckoutComponent },
             { path: 'myorder/:id',      component: MyOrderDetailComponent },
             { path: 'myorders/:page',   component: MyOrdersComponent, resolve: { orderData: myOrdersResolver } },

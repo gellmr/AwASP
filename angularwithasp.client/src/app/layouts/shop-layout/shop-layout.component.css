@@ -5,6 +5,10 @@
   max-width: 1070px;
 }
 
+.soccerBg1.soccerBgTran{
+  background-image: linear-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.75)), url(/bg/soccer-bgtallrev.jpg);
+}
+
 .soccerBg1 {
   background-image: url("/bg/soccer-bgtallrev.jpg");
 }

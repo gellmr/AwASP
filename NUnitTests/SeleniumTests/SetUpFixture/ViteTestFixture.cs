@@ -34,6 +34,7 @@ namespace NUnitTests.SeleniumTests
     private Process? backendProcess; // Process for the .NET Core backend server.
     private Process? viteProcess;    // Process for the Vite front-end server.
 
+    private bool useManualServers = true;
     private const string? vitePort = "4200";
     private const string? dotNetPort = "7225";
 
@@ -80,7 +81,7 @@ namespace NUnitTests.SeleniumTests
           FileName = "C:/Program Files/nodejs/npm.cmd",
           Arguments = "start",
           //WorkingDirectory = "../angularwithasp.client", // Root of the SPA project.
-          WorkingDirectory = "C:/Users/Michael Gell/source/repos/AwASP/angularwithasp.client", // Root of the SPA project.
+          WorkingDirectory = "C:/repos/AwASP/angularwithasp.client", // Root of the SPA project.
         })
       };
       StartProcess(viteProcess, "ViteSPA", "C:/temp/ViteSPA.txt");
@@ -96,7 +97,7 @@ namespace NUnitTests.SeleniumTests
           //Arguments = $"run --urls \"{backendUrl}\" --launch-profile https",
           //Arguments = $"run --urls \"{backendUrl}\"",
           Arguments = "run",
-          WorkingDirectory = "C:/Users/Michael Gell/source/repos/AwASP/AngularWithASP.Server", // Root of the backend server project.
+          WorkingDirectory = "C:/repos/AwASP/AngularWithASP.Server", // Root of the backend server project.
         })
       };
       StartProcess(backendProcess, "Backend", "C:/temp/Backend.txt");
@@ -140,8 +141,16 @@ namespace NUnitTests.SeleniumTests
     public async Task OneTimeSetUp()
     {
       GetAppSettings();
-      //await StartBackend();
-      //await StartVite();
+      if (useManualServers){
+        TestContext.Progress.WriteLine($"OneTimeSetUp (manual mode) wait for servers...");
+        await WaitForServerReady(backendUrl); // Pings https://localhost:7225
+        await WaitForServerReady(viteUrl);    // Pings https://localhost:4200
+      }
+      else{
+        TestContext.Progress.WriteLine($"OneTimeSetUp (normal mode)...");
+        //await StartBackend();
+        //await StartVite();
+      }
       Console.WriteLine("Both servers are ready. Tests can now begin.");
     }
 
@@ -149,21 +158,23 @@ namespace NUnitTests.SeleniumTests
     [OneTimeTearDown]
     public void OneTimeTearDown()
     {
-      Console.WriteLine("Stopping servers...");
-
-      // Gracefully kill the Vite process if it's still running.
-      if (viteProcess != null && !viteProcess.HasExited)
+      if (!useManualServers)
       {
-        try { viteProcess.Kill(true); viteProcess.Dispose(); } catch { }
-      }
+        Console.WriteLine("Stopping servers...");
 
-      // Gracefully kill the backend process if it's still running.
-      if (backendProcess != null && !backendProcess.HasExited)
-      {
-        try { backendProcess.Kill(true); backendProcess.Dispose(); } catch { }
+        // Gracefully kill the Vite process if it's still running.
+        if (viteProcess != null && !viteProcess.HasExited){
+          try { viteProcess.Kill(true); viteProcess.Dispose(); } catch { }
+        }
+        // Gracefully kill the backend process if it's still running.
+        if (backendProcess != null && !backendProcess.HasExited){
+          try { backendProcess.Kill(true); backendProcess.Dispose(); } catch { }
+        }
+        Console.WriteLine("Servers have been shut down.");
       }
-
-      Console.WriteLine("Servers have been shut down.");
+      else{
+        Console.WriteLine("Tests finished. PowerShell servers left running.");
+      }
     }
 
     // A helper method to find and terminate existing server processes.
@@ -181,21 +192,21 @@ namespace NUnitTests.SeleniumTests
     {
       using (var client = new HttpClient())
       {
-        const int maxRetries = 30; // 30 seconds timeout
+        const int maxRetries = 5;
         const int delayMs = 1000;  // 1 second delay
 
         for (int i = 0; i < maxRetries; i++)
         {
           try
           {
+            // Any HTTP status code received (even 404 on backend root '/') means the server is up and listening.
             var response = await client.GetAsync(url);
-            response.EnsureSuccessStatusCode();
-            Console.WriteLine($"Server at {url} is ready!");
+            TestContext.Progress.WriteLine($"Server at {url} is ready!");
             return; // Success!
           }
           catch (HttpRequestException)
           {
-            Console.WriteLine($"Waiting for server at {url}... Attempt {i + 1}");
+            TestContext.Progress.WriteLine($"Waiting for server at {url}... Attempt {i + 1}");
             await Task.Delay(delayMs);
           }
         }

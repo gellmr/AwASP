@@ -12,8 +12,9 @@ namespace NUnitTests.SeleniumTests
   [TestFixture]
   public class AdminBacklogTests : AdminTest
   {
-    public string? pagLink2Css = "a[href=\"/admin/orders/2\"]";
+    public string? pagLink2Css = "button.mat-mdc-paginator-navigation-next";
     public string? backLogRowCss = "tr.backlogCursorRow";
+    public int? backLogRowsPerPage = 10;
 
     [Test]
     public void BacklogPage_PaginationShouldWork()
@@ -28,12 +29,12 @@ namespace NUnitTests.SeleniumTests
         IList<IWebElement> allElements = wait.Until(d => {
           try {
             var rows = d.FindElements(elementsLocator);
-            return (rows.Count == 12) ? rows : null;
+            return (rows.Count == backLogRowsPerPage) ? rows : null;
           } catch (StaleElementReferenceException) {
             return null;
           }
         });
-        Assert.That(allElements.Count, Is.EqualTo(12), "BacklogPage_PaginationShouldWork - Page 1 does not have 12 rows");
+        Assert.That(allElements.Count, Is.EqualTo(backLogRowsPerPage), "BacklogPage_PaginationShouldWork - Page 1 does not have xx rows");
 
         // Grab the first row's "#Result" column text (which should be "1")
         IWebElement firstRowResultCol = allElements.First().FindElement(By.CssSelector("td:first-child"));
@@ -53,7 +54,7 @@ namespace NUnitTests.SeleniumTests
             if (rows.Count == 0) return false;
         
             var firstCell = rows.First().FindElement(By.CssSelector("td:first-child"));
-            return firstCell.Text.Trim() == "13";
+            return firstCell.Text.Trim() == (backLogRowsPerPage + 1).ToString(); // eg 10 + 1 -> "11"
           }
           catch (StaleElementReferenceException)
           {
@@ -68,7 +69,7 @@ namespace NUnitTests.SeleniumTests
         });
 
         allElements = wait.Until(ExpectedConditions.VisibilityOfAllElementsLocatedBy(elementsLocator));
-        Assert.That(allElements.Count, Is.EqualTo(12), "BacklogPage_PaginationShouldWork - Page 2 does not have 12 rows");
+        Assert.That(allElements.Count, Is.EqualTo(backLogRowsPerPage), "BacklogPage_PaginationShouldWork - Page 2 does not have xx rows");
 
         var page2OrderIds = allElements.Select(r => r.GetAttribute("data-orderid")).ToList();
 

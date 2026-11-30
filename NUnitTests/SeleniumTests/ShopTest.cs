@@ -19,10 +19,12 @@ namespace NUnitTests.SeleniumTests
     public IWebElement? adminProdsNavBtn = null;
     public const string shopPlusCss = ".addToCartBtnGroup button i.bi-plus";
     public const string cartButtonCss = ".stackedLinks a.useResponsiveLink.md[href=\"/cart\"]";
+    public const string allCartBtnsCss = "a.useResponsiveLink[href=\"/cart\"]";
     public const string cartHasOneItem = "Cart: 1";
     public const string cartHasTwoItem = "Cart: 2";
     public const decimal inCartItemOneUnitPrice = 20M;
     public const string myOrdCssBtn = ".stackedLinks a.useResponsiveLink.md[href=\"/myorders\"]";
+    public const string allOrdCssBtn = "a.useResponsiveLink[href=\"/myorders\"]"; // returns multiple
     public const string myOrdPageTitleCss = ".shopLayoutTransparent h2";
     public const string myOrdPageHeadInfoCss = ".myOrdersHeadInfo.myOrdersHeadInfo";
     public const string myOrdPageBodyInfoCss = ".myOrdersRect";
@@ -46,7 +48,7 @@ namespace NUnitTests.SeleniumTests
     public const string? backlogTopRowCss = "tr.backlogCursorRow";
     public string? backlogRow1TextResult = null; // Not const. Gets set later
 
-    public const string? adminProdNavLinkMed = "#adminLayout nav#navBar .stackedLinks a.useResponsiveLink.md[href=\"/admin/products\"]";
+    public const string? adminProdNavLinkMed = "#adminLayout nav#navBar a.useResponsiveLink[href=\"/admin/products\"]";
     public const string? adminProdsTitleCss = "#adminLayout .adminCont h4.adminTitleBar";
     public const string? adminProdsBottleImgCss = "#adminLayout .adminProductsAll .adminProdImage img[src=\"/thumbs/tilt-bottle.png\"]";
     public const string? adminProdsBottleRowCss = "#adminLayout .adminProductsAll .adminProductRow";
@@ -77,7 +79,15 @@ namespace NUnitTests.SeleniumTests
       try
       {
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
-        myOrdNavBtn = wait.Until(ExpectedConditions.ElementIsVisible(By.CssSelector(myOrdCssBtn)));
+        wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+        
+        // Could be multiple
+        By locator = By.CssSelector(allOrdCssBtn);
+        IWebElement myOrdNavBtn = wait.Until(d => {
+          var visibleBtn = d.FindElements(locator).FirstOrDefault(el => el.Displayed);
+          return (visibleBtn != null && visibleBtn.Text.Contains("Orders (1)")) ? visibleBtn : null;
+        });
+
         IWebElement clickableButton = wait.Until(ExpectedConditions.ElementToBeClickable(myOrdNavBtn));
         clickableButton.Click();
 
@@ -205,9 +215,13 @@ namespace NUnitTests.SeleniumTests
       try
       {
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
-        adminProdsNavBtn = wait.Until(ExpectedConditions.ElementIsVisible(By.CssSelector(adminProdNavLinkMed)));
-        IWebElement clickableButton = wait.Until(ExpectedConditions.ElementToBeClickable(adminProdsNavBtn));
+        wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+
+        // wait until at least one variant appears
+        By adminProdsNavBtn = By.CssSelector(adminProdNavLinkMed);
+        IWebElement clickableButton = wait.Until(d => d.FindElements(adminProdsNavBtn).FirstOrDefault(el => el.Displayed && el.Enabled))!;
         clickableButton.Click();
+
         pageTitle = wait.Until(ExpectedConditions.ElementIsVisible(By.CssSelector(adminProdsTitleCss)));
         bottleImage = wait.Until(ExpectedConditions.ElementIsVisible(By.CssSelector(adminProdsBottleImgCss)));
 

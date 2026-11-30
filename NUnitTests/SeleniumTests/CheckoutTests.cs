@@ -111,6 +111,7 @@ namespace NUnitTests.SeleniumTests
     public void SubmitAutofill(Int32 clickCount)
     {
       var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
+      wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException), typeof(NoSuchElementException));
       try
       {
         // Click N times with safety against stale elements and DOM re-renders
@@ -135,6 +136,8 @@ namespace NUnitTests.SeleniumTests
 
         // Wait for fields, extract them, and process
         wait.Until(d => d.FindElements(By.CssSelector(fieldElement)).Count > 0);
+        wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+
         IReadOnlyCollection<IWebElement> allFields = driver.FindElements(By.CssSelector(fieldElement));
         List<IWebElement> fields = allFields.ToList();
         GetFields(fields);
@@ -148,19 +151,20 @@ namespace NUnitTests.SeleniumTests
         Assert.That(successText, Does.Contain("Your order has been submitted"),              "Checkout - success - Message - incorrect.");
         Assert.That(successText, Does.Contain("We'll ship your goods as soon as possible."), "Checkout - success - Message - incorrect.");
         Assert.That(successText, Does.Contain("Continue Shopping"), "Checkout - success - Button - incorrect.");
-        Assert.That(driver.Url, Does.Contain("/checkoutsuccess"), "Failed to reach checkout success page.");
+        Assert.That(driver.Url, Does.Contain("/success/checkout"), "Failed to reach checkout success page.");
 
-        myOrdNavBtn = wait.Until(ExpectedConditions.ElementIsVisible(By.CssSelector(myOrdCssBtn)));
-        // Instead of waiting on the cached element, poll the locator until text appears
-        wait.Until(ExpectedConditions.TextToBePresentInElementLocated(By.CssSelector(myOrdCssBtn), "My Orders (1)"));
-        // Re-fetch to ensure we have the latest DOM node for the final assertion
-        myOrdNavBtn = driver.FindElement(By.CssSelector(myOrdCssBtn));
+        // Could be multiple
+        By locator = By.CssSelector(allOrdCssBtn);
+        IWebElement myOrdNavBtn = wait.Until(d => {
+          var visibleBtn = d.FindElements(locator).FirstOrDefault(el => el.Displayed);
+          return (visibleBtn != null && visibleBtn.Text.Contains("Orders (1)")) ? visibleBtn : null;
+        });
+        Assert.That(myOrdNavBtn?.Text, Does.Contain("Orders (1)"), "Checkout - success - My Orders Button - incorrect.");
       }
       catch (WebDriverTimeoutException ex)
       {
         Assert.Fail("Timeout during SubmitAutofill " + ex.Message);
       }
-      Assert.That(myOrdNavBtn.Text, Does.Contain("My Orders (1)"), "Checkout - success - My Orders Button - incorrect.");
     }
 
     [Test]

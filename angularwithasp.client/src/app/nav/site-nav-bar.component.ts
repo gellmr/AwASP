@@ -80,7 +80,7 @@ export class SiteNavBarComponent implements OnInit, OnDestroy {
       next: () => {
         console.info("Logged out successfully.");
         this.cartService.setUser(null); this.cdr.detectChanges(); // Sync immediately to avoid a collision.
-        this.router.navigate(['/logoutsuccess']);
+        this.router.navigate(['/success/logout']);
       },
       error: (err) => {
         console.error('Logout failed:', err);

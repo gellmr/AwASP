@@ -36,44 +36,47 @@ namespace NUnitTests.SeleniumTests
     {
       driver.Navigate().GoToUrl(viteUrl);
       var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(3));
+      wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
       try { AddBottleToCart(); }
       catch (WebDriverTimeoutException) { Assert.Fail(pageOrElementMissing); }
-      // Here we only test for the updated text appearing in medBtn. TextToBePresentInElement fails if not visible on screen.
+      // Here we test for the updated text appearing in the cart button. TextToBePresentInElement fails if not visible on screen.
       try{
-        wait.Until(ExpectedConditions.TextToBePresentInElement(medCartBtn,   cartHasOneItem));
-        Assert.That(medCartBtn.Text,   Does.Contain(cartHasOneItem), "Cart (medBtn) - updated text is incorrect.");
+        // Re-query the DOM on every poll and wait until the visible cart button shows the expected text
+        By cartButtonLocator = By.CssSelector(allCartBtnsCss);
+        medCartBtn = wait.Until(d =>{
+          var visibleBtn = d.FindElements(cartButtonLocator).FirstOrDefault(el => el.Displayed);
+          return (visibleBtn != null && visibleBtn.Text.Contains(cartHasOneItem)) ? visibleBtn : null;
+        });
+        Assert.That(medCartBtn, Is.Not.Null, "Cart (medBtn) - updated text is incorrect.");
       }
       catch (WebDriverTimeoutException){
         Assert.Fail("Cart (smallBtn/medBtn) - \"Cart: 1 Items\" text did not appear");
       }
-      Assert.That(medCartBtn.Text,   Does.Contain(cartHasOneItem), "Cart (medBtn) - does not say 1 item.");
     }
 
     private void ClickAddThenGoToCart()
     {
       driver.Navigate().GoToUrl(viteUrl);
       var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(6));
-      try {
-        wait.Until(d => 
-        {
-          try {
-            var layoutElement = d.FindElement(By.CssSelector("div[data-guest-ready]"));
-            return layoutElement.GetAttribute("data-guest-ready") == "true";
-          }
-          catch (NoSuchElementException) {
-            return false;
-          }
-        });
-        AddBottleToCart();
-      }
-      catch (WebDriverTimeoutException) { Assert.Fail(pageOrElementMissing); }
+      wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
       try
       {
-        wait.Until(ExpectedConditions.TextToBePresentInElement(medCartBtn, cartHasOneItem));
-        IWebElement clickableButton = wait.Until(ExpectedConditions.ElementToBeClickable(medCartBtn));
-        clickableButton.Click();
-        wait.Until(ExpectedConditions.ElementIsVisible(By.CssSelector(inCartItemOneCssTitle)));
-        inCartItemOneTitle = driver.FindElement(By.CssSelector(inCartItemOneCssTitle));
+        wait.Until(d => d.FindElements(By.CssSelector("div[data-guest-ready='true']")).Any());
+        AddBottleToCart();
+      }
+      catch (WebDriverTimeoutException)
+      {
+        Assert.Fail(pageOrElementMissing);
+      }
+      try
+      {
+        By cartButtonLocator = By.CssSelector(allCartBtnsCss);
+        medCartBtn = wait.Until(d => {
+          var visibleBtn = d.FindElements(cartButtonLocator).FirstOrDefault(el => el.Displayed);
+          return (visibleBtn != null && visibleBtn.Text.Contains(cartHasOneItem)) ? visibleBtn : null;
+        });
+        medCartBtn!.Click();
+        inCartItemOneTitle = wait.Until(ExpectedConditions.ElementIsVisible(By.CssSelector(inCartItemOneCssTitle)));
       }
       catch (WebDriverTimeoutException ex)
       {

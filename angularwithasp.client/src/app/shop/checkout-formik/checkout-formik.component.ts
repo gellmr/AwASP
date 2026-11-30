@@ -108,7 +108,7 @@ export class CheckoutFormikComponent implements OnInit {
     this.http.post('/api/checkout/submit', jsonData).subscribe({
       next: () => {
         this.cartService.clearCart();
-        this.router.navigate(['/checkoutsuccess']);
+        this.router.navigate(['/success/checkout']);
       },
       error: (err) => {
         console.error('Error submitting checkout:', err);
