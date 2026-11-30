@@ -4,10 +4,12 @@
 # Example usage: 
 #   ./master-reset.ps1 localhost
 #   ./master-reset.ps1 angular.mikegelldemo.tech
-#   ./master-reset.ps1 https://angular.mikegelldemo.tech/
+#   ./master-reset.ps1 angular.mikegelldemo.tech -Resume
+#   ./master-reset.ps1 https://angular.mikegelldemo.tech/ -Resume
 
 param(
-    [string]$TargetUrl
+    [string]$TargetUrl,
+    [switch]$Resume
 )
 
 # Ensure we are in location where the current ps1 is physically stored.
@@ -17,11 +19,15 @@ Set-Location $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($TargetUrl)) {
     Write-Host ""
     Write-Host "This script will reset the database to seeded baseline. Pass localhost or the site url." -ForegroundColor Cyan
+    Write-Host "Pass -Resume to resume polling for completion." -ForegroundColor Cyan
     Write-Host ""
     Write-Host "Usage:" -ForegroundColor DarkGray
-    Write-Host "  ./master-reset.ps1 localhost" -ForegroundColor DarkGray
-    Write-Host "  ./master-reset.ps1 angular.mikegelldemo.tech" -ForegroundColor DarkGray
     Write-Host "  ./master-reset.ps1 https://angular.mikegelldemo.tech/" -ForegroundColor DarkGray
+    Write-Host "  ./master-reset.ps1 https://angular.mikegelldemo.tech/ -Resume" -ForegroundColor DarkGray
+    Write-Host "  ./master-reset.ps1 angular.mikegelldemo.tech" -ForegroundColor DarkGray
+    Write-Host "  ./master-reset.ps1 angular.mikegelldemo.tech -Resume" -ForegroundColor DarkGray
+    Write-Host "  ./master-reset.ps1 localhost" -ForegroundColor DarkGray
+    Write-Host "  ./master-reset.ps1 localhost -Resume" -ForegroundColor DarkGray
     Write-Host ""
     exit 1
 }
@@ -47,19 +53,23 @@ $statusEndpoint = "$baseUrl/api/admin-special/master-reset/status"
 # Build JSON body using the session environment variable
 $body = @{ password = $env:Authentication__VIP__Password } | ConvertTo-Json
 
-Write-Host "Initiating master database reset on $baseUrl..." -ForegroundColor Cyan
+if ($Resume) {
+    Write-Host "Resuming status polling for database reset on $baseUrl..." -ForegroundColor Cyan
+} else {
+    Write-Host "Initiating master database reset on $baseUrl..." -ForegroundColor Cyan
 
-# Invoke the master-reset endpoint
-try {
-    $response = Invoke-RestMethod -Uri $endpoint -Method Post -Body $body -ContentType "application/json"
-    Write-Host "$($response.message)" -ForegroundColor Yellow
-} catch {
-    Write-Host "Failed to trigger master reset: $_" -ForegroundColor Red
-    exit 1
+    # Invoke the master-reset endpoint
+    try {
+        $response = Invoke-RestMethod -Uri $endpoint -Method Post -Body $body -ContentType "application/json"
+        Write-Host "$($response.message)" -ForegroundColor Yellow
+    } catch {
+        Write-Host "Failed to trigger master reset: $_" -ForegroundColor Red
+        exit 1
+    }
 }
 
 # Poll status endpoint until completed or failed
-$maxRetries = 100 # ~5 minutes timeout (100 * 3 seconds)
+$maxRetries = 400 # 20 minutes timeout (400 * 3 seconds)
 $retryCount = 0
 
 Write-Host "Waiting for database reset to complete..." -ForegroundColor Cyan
@@ -85,6 +95,15 @@ while ($retryCount -lt $maxRetries) {
                 Write-Host "Error resetting database: $($statusResp.error)" -ForegroundColor Red
                 exit 1
             }
+            "Idle" {
+                if ($Resume) {
+                    Write-Host ""
+                    Write-Host "No reset job is currently running (Status: Idle)." -ForegroundColor Yellow
+                    exit 0
+                } else {
+                    Write-Host "." -NoNewline -ForegroundColor Gray
+                }
+            }
             Default {
                 Write-Host "." -NoNewline -ForegroundColor Gray
             }
@@ -95,8 +114,9 @@ while ($retryCount -lt $maxRetries) {
 }
 
 Write-Host ""
-Write-Host "Timed out waiting for database reset to complete." -ForegroundColor Red
+Write-Host "Timed out waiting for database reset to complete (20 minute limit reached)." -ForegroundColor Red
 exit 1
+
 
 
 
