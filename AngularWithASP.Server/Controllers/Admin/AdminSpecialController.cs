@@ -15,9 +15,7 @@ namespace AngularWithASP.Server.Controllers.Admin
   public class AdminSpecialController : AdminBaseController
   {
     private readonly IConfiguration _config;
-    private readonly CustomMigrator _custMigrator;
-    private readonly DataSeeder _seeder;
-    private readonly StoreContext _context;
+    private readonly MasterResetState _masterResetState;
     protected string? _vipPassword;
 
     public class ResetRequestModel{
@@ -28,16 +26,17 @@ namespace AngularWithASP.Server.Controllers.Admin
       UserManager<AppUser> u,
       IGuestRepository g,
       IConfiguration c,
-      CustomMigrator custMigrator,
-      DataSeeder seeder,
-      StoreContext context
+      MasterResetState masterResetState
     ) : base(u, g)
     {
       _config = c;
-      _custMigrator = custMigrator;
-      _seeder = seeder;
-      _context = context;
+      _masterResetState = masterResetState;
       _vipPassword = c.GetSection("Authentication:VIP:Password").Value;
+    }
+
+    private bool IsPasswordValid(string? password)
+    {
+      return !string.IsNullOrEmpty(_vipPassword) && SecurePasswordEquals.FixedTimeCompare(password, _vipPassword);
     }
 
     /*
@@ -48,26 +47,34 @@ namespace AngularWithASP.Server.Controllers.Admin
     [HttpPost("admin-special/master-reset")] // POST "/api/admin-special/master-reset"
     [AllowAnonymous]
     [EnableRateLimiting("StrictRatePolicy")]
-    public async Task<IActionResult> MasterReset([FromBody] ResetRequestModel model) // Bind model from JSON body
+    public IActionResult MasterReset([FromBody] ResetRequestModel model) // Bind model from JSON body
     {
       // 1. Ensure the given password matches the one from our configuration
-      bool password_ok = !string.IsNullOrEmpty(_vipPassword) && SecurePasswordEquals.FixedTimeCompare(model?.Password, _vipPassword);
-      if (!password_ok)
+      if (!IsPasswordValid(model?.Password))
       {
         return Unauthorized(new { message = "Invalid master reset key." });
       }
 
-      try
+      bool started = _masterResetState.StartReset();
+      if (!started)
       {
-        await _context.Database.EnsureDeletedAsync(); // 2. Drop the existing database
-        await _custMigrator.Execute();                // 3. Re-run your custom migrator (creates tables, applies schema)
-        await _seeder.Execute();                      // 4. Re-run your data seeder
-        return Ok(new { message = "Database successfully wiped, migrated, and re-seeded." });
+        return Accepted(new { message = "Master reset is already in progress.", status = "Running" });
       }
-      catch (Exception ex)
+
+      return Accepted(new { message = "Master reset initiated.", status = "Running" });
+    }
+
+    [HttpPost("admin-special/master-reset/status")] // POST "/api/admin-special/master-reset/status"
+    [AllowAnonymous]
+    [EnableRateLimiting("StrictRatePolicy")]
+    public IActionResult MasterResetStatus([FromBody] ResetRequestModel model)
+    {
+      if (!IsPasswordValid(model?.Password))
       {
-        return StatusCode(500, new { message = "Error resetting database", error = ex.Message });
+        return Unauthorized(new { message = "Invalid master reset key." });
       }
+
+      return Ok(_masterResetState.GetStatus());
     }
   }
 }

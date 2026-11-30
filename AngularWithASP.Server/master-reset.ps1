@@ -42,11 +42,61 @@ if ($TargetUrl -eq 'localhost') {
 }
 
 $endpoint = "$baseUrl/api/admin-special/master-reset"
+$statusEndpoint = "$baseUrl/api/admin-special/master-reset/status"
 
 # Build JSON body using the session environment variable
 $body = @{ password = $env:Authentication__VIP__Password } | ConvertTo-Json
 
-# Invoke the master-reset endpoint via curl
-Invoke-RestMethod -Uri $endpoint -Method Post -Body $body -ContentType "application/json"
+Write-Host "Initiating master database reset on $baseUrl..." -ForegroundColor Cyan
+
+# Invoke the master-reset endpoint
+try {
+    $response = Invoke-RestMethod -Uri $endpoint -Method Post -Body $body -ContentType "application/json"
+    Write-Host "$($response.message)" -ForegroundColor Yellow
+} catch {
+    Write-Host "Failed to trigger master reset: $_" -ForegroundColor Red
+    exit 1
+}
+
+# Poll status endpoint until completed or failed
+$maxRetries = 100 # ~5 minutes timeout (100 * 3 seconds)
+$retryCount = 0
+
+Write-Host "Waiting for database reset to complete..." -ForegroundColor Cyan
+
+while ($retryCount -lt $maxRetries) {
+    Start-Sleep -Seconds 3
+    $retryCount++
+    
+    try {
+        $statusResp = Invoke-RestMethod -Uri $statusEndpoint -Method Post -Body $body -ContentType "application/json"
+        
+        switch ($statusResp.status) {
+            "Running" {
+                Write-Host "." -NoNewline -ForegroundColor Gray
+            }
+            "Completed" {
+                Write-Host ""
+                Write-Host "Database successfully wiped, migrated, and re-seeded!" -ForegroundColor Green
+                exit 0
+            }
+            "Failed" {
+                Write-Host ""
+                Write-Host "Error resetting database: $($statusResp.error)" -ForegroundColor Red
+                exit 1
+            }
+            Default {
+                Write-Host "." -NoNewline -ForegroundColor Gray
+            }
+        }
+    } catch {
+        Write-Host "x" -NoNewline -ForegroundColor DarkYellow
+    }
+}
+
+Write-Host ""
+Write-Host "Timed out waiting for database reset to complete." -ForegroundColor Red
+exit 1
+
 
 

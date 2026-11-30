@@ -98,6 +98,7 @@ builder.Services.AddScoped<StoreContext, StoreContext>();
 builder.Services.AddScoped<MyEnv, MyEnv>();
 builder.Services.AddScoped<CustomMigrator, CustomMigrator>();
 builder.Services.AddScoped<DataSeeder, DataSeeder>();
+builder.Services.AddSingleton<MasterResetState, MasterResetState>();
 
 // -------------------------------------------------------------
 
